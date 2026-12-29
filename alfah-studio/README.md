@@ -1,23 +1,32 @@
 # Al’Fah Cyber AI · Voice Studio
 
-A responsive React, TypeScript and Tailwind CSS workspace for Hausa video dubbing.
+A responsive React, TypeScript and Tailwind CSS workspace for Hausa video dubbing, powered by the ElevenLabs Dubbing Projects API.
+
+## Architecture
+
+- `src/` — the Vite + React frontend.
+- `api/` — Vercel Functions (Web `Request`/`Response` handlers). Vercel deploys every file in `api/` as a serverless function, so `/api/jobs` and `/api/upload` exist in production. Files under `api/_lib/` are shared helpers and are not routes.
+  - `POST /api/upload` — issues a short-lived Vercel Blob client-upload token (video only, max 100 MB). The browser uploads the file directly to Blob, bypassing the 4.5 MB function request-body limit.
+  - `POST /api/jobs` — starts a Hausa (`ha`) dubbing project from `{ "url": "https://..." }` or `{ "pathname": "uploads/...", "name": "..." }`. The uploaded blob is deleted after ElevenLabs receives it.
+  - `GET /api/jobs` / `GET /api/jobs?id=...` — lists projects or returns one project's status and output links (dubbed audio + subtitles).
+  - Any other `/api/*` path returns a JSON 404 instead of an HTML page.
+- Every API response, including errors, is JSON. The frontend (`src/api.ts`) reads the response as text first and never assumes it is JSON.
+
+## Environment variables
+
+Set these in Vercel → Project → Settings → Environment Variables (Production, Preview and Development). Never put them in frontend code or commit them.
+
+| Name | Purpose |
+| --- | --- |
+| `ELEVENLABS_API_KEY` | Server-only ElevenLabs key with dubbing access. |
+| `BLOB_READ_WRITE_TOKEN` | Added automatically when a Vercel Blob store (private) is connected to the project. |
+
+Redeploy after adding or changing variables.
 
 ## Run locally
 
-Install Node.js 20 or later, then run `npm install`. Start `npm run server` in one terminal and `npm run dev` in another. Open the Vite URL shown in the terminal. For a production build, run `npm run build` and `npm start`, then open http://localhost:3001.
+Install Node.js 20 or later, then run `npm install` and `npm run dev`. The Vite dev server runs the same `api/` handlers through a small adapter in `vite.config.js`, loading variables from `.env.development.local` (pull them with `vercel env pull .env.development.local`).
 
-## Integration
+## Limitations
 
-The interface submits URLs or video files to the local server. Without a configured adapter, the server returns an explicit unavailable message. No processing results or progress are simulated.
-
-Set ELEVENLABS_API_KEY and DUBBING_ADAPTER in the server process environment. The latter is the path to an ES module implementing the contract below. The example file documents the contract and does not implement a provider. Verify current ElevenLabs dubbing capabilities, Hausa support and account permissions before implementing the adapter.
-
-```js
-export async function processVideo({source, outputPath, targetLanguage, apiKey, onProgress}) {
-  // Submit to the real provider, poll its status, report actual progress,
-  // then write the finished MP4 to outputPath. Throw on failure.
-  // source is {url} or {buffer, filename}. targetLanguage is 'ha'.
-}
-```
-
-Credentials remain in the server process. The adapter is responsible for provider communication and handling source URLs. Jobs and completed videos are stored in workspace-data. The server is intended for local development. Production deployment needs user authentication, per-account authorization, durable job queues, storage and retention controls, URL ingestion protections, and billing. Free and Premium screens are account interface previews; billing is not connected. Environment files are not loaded automatically, so set variables in the shell or use your deployment environment.
+There are no user accounts yet: anyone who can open the site can list projects and start paid dubbing jobs. Add authentication and per-account authorization before sharing the site publicly. Free and Premium screens are interface previews; billing is not connected.
